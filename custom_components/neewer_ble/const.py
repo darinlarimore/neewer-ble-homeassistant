@@ -35,7 +35,8 @@ SUPPORTED_MODELS = {
     "20220035": {"name": "MS150B", "rgb": False, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
     "20230080": {"name": "MS60C", "rgb": True, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
     # MS150C (150 W RGBWW COB, 2025) advertises as "NW-20250031&...". It ignores the standard
-    # 0x87 CCT command (#18), so it gets the Infinity protocol of its MS150B and MS60C siblings.
+    # 0x87 CCT command (#18), so it gets the Infinity protocol of its MS150B and MS60C siblings,
+    # which works (checked on one unit).
     "20250031": {"name": "MS150C", "rgb": True, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
 
     # RGB Panel lights - Standard protocol (type 0)

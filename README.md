@@ -27,7 +27,7 @@ something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | RGB168 | RGB panel | Reported: inconsistent response ([#8](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/8)) |
 | PL60C, AP150C | | Reported: discovered but no control ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
 | SNL1320 | Bi-color panel | Reported: discovered but no control ([#10](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/10)) |
-| MS150C | 150W RGB COB | Added for [#18](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/18) with the Infinity protocol; untested |
+| **MS150C** | 150W RGB COB | Tested on 0.3.1 ([#18](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/18)) |
 | MS60C, CB300B, GL1 | COB and key lights | Untested |
 | RGB660, RGB660 PRO, RGB480, RGB530, RGB530 PRO, RGB176, RGB960 | RGB panels | Untested |
 | RGB512, RGB800 | RGB panels | Untested |
