@@ -75,6 +75,8 @@ SUPPORTED_MODELS = {
 
     # Light wands - Standard protocol
     "TL60": {"name": "TL60 RGB", "rgb": True, "cct_range": (2700, 6500), "cct_only": False, "light_type": 0},
+    # Values from NeewerLite, tried on a real TL21C.
+    "TL21C": {"name": "TL21C", "rgb": True, "cct_range": (2500, 8500), "cct_only": False, "light_type": 0},
 }
 
 # Default values
