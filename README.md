@@ -23,7 +23,7 @@ something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 |---|---|---|
 | **CB60B** | 70W bi-color COB | Tested on 0.3.0 (two units), including effects |
 | **MS150B** | 130W bi-color COB | Tested up to 0.2.1; not yet re-tested on 0.3.0 |
-| **RGB1** | RGB light wand | Tested by its owner on the code in [#11](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/11) (ESPHome Bluetooth proxy); not yet re-tested since that was ported |
+| **RGB1** | RGB light wand | Tested by its owner on this code, through an ESPHome Bluetooth proxy ([#13](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/13)) |
 | CB100C | RGB COB | Reported: color resets when brightness changes ([#4](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/4)); 0.3.0 should fix it, unconfirmed |
 | RGB168 | RGB panel | Reported: inconsistent response ([#8](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/8)) |
 | PL60C, AP150C | | Reported: discovered but no control ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
