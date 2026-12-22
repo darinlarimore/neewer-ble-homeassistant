@@ -75,6 +75,7 @@ class NeewerLightDevice:
         default_brightness: int = 100,
         default_color_temp: int = 3200,
         disconnect_after: int = DEFAULT_DISCONNECT_AFTER,
+        name: str | None = None,
     ) -> None:
         """Initialize the Neewer light device."""
         self._ble_device = ble_device
@@ -90,7 +91,7 @@ class NeewerLightDevice:
 
         # Device info
         self._address = ble_device.address
-        self._name = ble_device.name or "Unknown Neewer Light"
+        self._name = name or ble_device.name or "Unknown Neewer Light"
         self._model_info = model_info or self._detect_model()
 
         # Hardware MAC address (needed for Infinity protocol)
@@ -936,6 +937,12 @@ def _is_neewer_device(name: str) -> bool:
         return False
     name_upper = name.upper()
     return "NEEWER" in name_upper or name_upper.startswith("NW-")
+
+
+def pick_light_name(*names: str | None) -> str | None:
+    """Return the first name that identifies a Neewer light, or else the first name there is."""
+    known = [name for name in names if name]
+    return next((name for name in known if _is_neewer_device(name)), known[0] if known else None)
 
 
 async def discover_neewer_lights(timeout: float = 10.0) -> list[BLEDevice]:

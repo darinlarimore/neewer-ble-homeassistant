@@ -27,7 +27,7 @@ from .const import (
     CONF_LOCAL_NAME,
     DEFAULT_DISCONNECT_AFTER,
 )
-from .neewer_device import NeewerLightDevice
+from .neewer_device import NeewerLightDevice, pick_light_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,10 +64,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     else:
         _LOGGER.info("Found BLE device: %s (%s)", ble_device.name, ble_device.address)
-        if ble_device.name and ble_device.name != local_name:
+        # Bluetooth can report a name that says nothing about the model (a TL21C came up as
+        # "XT-" and its address). Do not let it replace a name that does.
+        if pick_light_name(ble_device.name, local_name, name) == ble_device.name != local_name:
             hass.config_entries.async_update_entry(
                 entry, data={**entry.data, CONF_LOCAL_NAME: ble_device.name}
             )
+
+    light_name = pick_light_name(ble_device.name, local_name, name)
 
     # Get options with defaults
     default_brightness = entry.options.get(CONF_DEFAULT_BRIGHTNESS, DEFAULT_BRIGHTNESS)
@@ -77,6 +81,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Create the device handler
     device = NeewerLightDevice(
         ble_device,
+        name=light_name,
         default_brightness=default_brightness,
         default_color_temp=default_color_temp,
         disconnect_after=disconnect_after,
