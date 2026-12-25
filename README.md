@@ -27,7 +27,9 @@ something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | **RGB1** | RGB light wand | Tested by its owner on this code, through an ESPHome Bluetooth proxy ([#13](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/13)) |
 | CB100C | RGB COB | Reported: color resets when brightness changes ([#4](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/4)); 0.3.0 should fix it, unconfirmed |
 | RGB168 | RGB panel | Reported: inconsistent response ([#8](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/8)) |
-| PL60C, AP150C | | Reported: discovered but no control ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
+| **GL1 Pro** | Bi-color key light | Commands tested in the [phtg fork](https://github.com/phtg/neewer-ble-homeassistant) ([#1](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/1)) |
+| **PL60C** | RGB panel | Commands tested by owners in the phtg fork ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9), [#15](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/15)) |
+| **AP150C** | RGB panel | Commands tested by an owner in the phtg fork, with delays ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
 | SNL1320 | Bi-color panel | Reported: discovered but no control ([#10](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/10)) |
 | MS60C, CB300B, GL1 | COB and key lights | Untested |
 | RGB660, RGB660 PRO, RGB480, RGB530, RGB530 PRO, RGB176, RGB960 | RGB panels | Untested |

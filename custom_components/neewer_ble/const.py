@@ -50,6 +50,16 @@ SUPPORTED_MODELS = {
     "SNL530": {"name": "SNL-530", "rgb": False, "cct_range": (3200, 5600), "cct_only": True, "light_type": 0},
     "SNL480": {"name": "SNL-480", "rgb": False, "cct_range": (3200, 5600), "cct_only": True, "light_type": 0},
 
+    # RGB panels - Infinity protocol. Values from the manufacturer's specifications; the commands
+    # were checked by an owner of both lights (#9).
+    "20220016": {"name": "PL60C", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
+    "20240075": {"name": "AP150C", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
+
+    # GL1 Pro key light - advertises as "NEEWER-GL1 PRO" and takes the standard commands, with separate
+    # ones for brightness and temperature, unlike the GL1. Checked on one unit, including power on/off.
+    "GL1PRO": {"name": "GL1 Pro", "rgb": False, "cct_range": (2900, 7000), "cct_only": True, "light_type": 0,
+               "real_power": True},
+
     # GL Series (Key lights) - Infinity protocol
     "20220001": {"name": "GL1", "rgb": False, "cct_range": (2900, 7000), "cct_only": False, "light_type": 1},
 
