@@ -27,7 +27,7 @@ from .const import (
     CONF_LOCAL_NAME,
     DEFAULT_DISCONNECT_AFTER,
 )
-from .neewer_device import NeewerLightDevice, pick_light_name
+from .neewer_device import NeewerLightDevice, match_model, pick_light_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +43,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     # Try to get the BLE device
     ble_device = async_ble_device_from_address(hass, address.upper(), connectable=True)
+    heard = ble_device is not None
 
     # The name the light advertises tells the model. It is kept with the entry, so the
     # model is also known when Home Assistant starts while the light has no power.
@@ -64,14 +65,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
     else:
         _LOGGER.info("Found BLE device: %s (%s)", ble_device.name, ble_device.address)
-        # Bluetooth can report a name that says nothing about the model (a TL21C came up as
-        # "XT-" and its address). Do not let it replace a name that does.
-        if pick_light_name(ble_device.name, local_name, name) == ble_device.name != local_name:
-            hass.config_entries.async_update_entry(
-                entry, data={**entry.data, CONF_LOCAL_NAME: ble_device.name}
-            )
 
+    # Bluetooth can report a name that says nothing about the model (a TL21C came up as
+    # "XT-" and its address). Do not let it replace a name that does.
     light_name = pick_light_name(ble_device.name, local_name, name)
+    model_info = None
+    if light_name and light_name != ble_device.name:
+        model_info = match_model(light_name, partial=False)
+    # The stored name is kept only when it is the one that tells the model.
+    if heard and ble_device.name and ble_device.name != local_name and light_name != local_name:
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_LOCAL_NAME: ble_device.name}
+        )
+    if model_info:
+        _LOGGER.debug("Model taken from the name '%s', not '%s'", light_name, ble_device.name)
 
     # Get options with defaults
     default_brightness = entry.options.get(CONF_DEFAULT_BRIGHTNESS, DEFAULT_BRIGHTNESS)
@@ -81,7 +88,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Create the device handler
     device = NeewerLightDevice(
         ble_device,
-        name=light_name,
+        # Set only when another name than the Bluetooth name tells the model.
+        model_info=model_info,
         default_brightness=default_brightness,
         default_color_temp=default_color_temp,
         disconnect_after=disconnect_after,

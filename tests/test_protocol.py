@@ -59,6 +59,60 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(device.uses_infinity_protocol)
         self.assertTrue(device.uses_real_power)
 
+    def test_a_bluetooth_name_that_says_nothing_gives_way_to_a_name_that_matches_a_model(self):
+        pick = protocol.pick_light_name
+        # A TL21C once came up over Bluetooth as "XT-" and its address (pull request #24).
+        self.assertEqual(pick("XT-123456789ABC", "NEEWER-TL21C", "Neewer Light"), "NEEWER-TL21C")
+        # The same when the "XT-" name was already saved: the entry name still tells the model.
+        self.assertEqual(pick("XT-123456789ABC", "XT-123456789ABC", "NEEWER-TL21C"), "NEEWER-TL21C")
+        for stored in ("NW-20200015&FFFFFFFF", "MS150B-9A785C", "Neewer CB60B"):
+            self.assertEqual(pick("XT-123456789ABC", stored, "Neewer Light"), stored)
+
+    def test_a_bluetooth_name_that_tells_the_model_is_kept(self):
+        pick = protocol.pick_light_name
+        # The MS150B in issue #2 has no "NEEWER" or "NW-" in its name; the default name must not win.
+        self.assertEqual(pick("MS150B-9A785C", "Neewer Light", "Neewer Light"), "MS150B-9A785C")
+        self.assertEqual(pick("NEEWER-RGB480", "NEEWER-RGB660", "Neewer GL1"), "NEEWER-RGB480")
+        # Also a cut-off name that the detection already resolves, as before.
+        self.assertEqual(pick("NEEWER-TL21", None, "RGB 1"), "NEEWER-TL21")
+        self.assertEqual(pick("TL", "NEEWER-TL21C", "Neewer Light"), "TL")
+
+    def test_a_neewer_name_of_a_model_that_is_not_supported_is_kept(self):
+        pick = protocol.pick_light_name
+        # Otherwise an entry called "Neewer RGB 1" would turn an unknown light into an RGB1.
+        self.assertEqual(pick("NEEWER-XYZ99", None, "Neewer RGB 1"), "NEEWER-XYZ99")
+        self.assertEqual(pick("NW-20299999&123456", None, "Neewer RGB 1"), "NW-20299999&123456")
+
+    def test_a_later_name_must_begin_with_a_whole_model_code_or_name(self):
+        pick = protocol.pick_light_name
+        # "Neewer 2" cleans to "2", which is inside several model codes.
+        self.assertEqual(pick("XT-123456789ABC", None, "Neewer 2"), "XT-123456789ABC")
+        self.assertIsNone(protocol.match_model(pick(None, None, "Neewer 2"), partial=False))
+        # A model code somewhere inside a longer name does not count either.
+        self.assertEqual(pick("XT-123456789ABC", None, "Studio RGB 10"), "XT-123456789ABC")
+        # Nor does a model name that runs on into another digit; a suffix after a separator is fine.
+        for entry in ("RGB 10", "Neewer RGB 10", "NEEWER-GL1C", "RGB Neewer 1"):
+            self.assertEqual(pick("XT-123456789ABC", None, entry), "XT-123456789ABC")
+        self.assertEqual(pick("XT-123456789ABC", "NEEWER-RGB660 PRO", "Desk"), "NEEWER-RGB660 PRO")
+        # A name in which the usual detection reads another model is skipped, so the model cannot
+        # change when the light is not heard.
+        self.assertIsNone(protocol.match_model("NEEWER-RGB1-TL21C", partial=False))
+        self.assertEqual(pick("XT-123456789ABC", "NEEWER-TL21C-20220035", "NEEWER-TL21C"), "NEEWER-TL21C")
+        self.assertEqual(pick("XT-123456789ABC", "NEEWER-GL1 PRO2", "Neewer Light"), "XT-123456789ABC")
+        self.assertEqual(protocol.match_model("NEEWER-RGB660 PRO", partial=False)["name"], "RGB660 PRO")
+        self.assertEqual(pick("12:34:CB:60:B7:89", "XT-1234CB60B789", "Desk"), "12:34:CB:60:B7:89")
+        self.assertIsNone(pick(None, ""))
+
+    def test_the_chosen_name_sets_the_model_and_the_bluetooth_name_stays(self):
+        chosen = protocol.pick_light_name("XT-123456789ABC", "NEEWER-TL21C", "Neewer Light")
+        device = NeewerLightDevice(
+            BLEDevice(ADDRESS, "XT-123456789ABC", {}),
+            model_info=protocol.match_model(chosen, partial=False),
+        )
+        self.assertEqual(device.model_name, "TL21C")
+        self.assertTrue(device.supports_rgb)
+        self.assertEqual(device.name, "XT-123456789ABC")
+
     async def test_rgb1_off_is_the_power_command_and_keeps_the_brightness(self):
         device, client = self.make_device()
         self.assertTrue(await device.turn_off())
