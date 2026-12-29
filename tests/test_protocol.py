@@ -164,6 +164,12 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         connect.assert_awaited_once()
         self.assertEqual(self.written(fresh)[0], POWER_ON)
 
+    def test_tl97c_is_recognised_by_its_name_as_a_standard_rgb_light(self):
+        device, _ = self.make_device("NEEWER-TL97C")
+        self.assertEqual(device.model_name, "TL97C")
+        self.assertTrue(device.supports_rgb)
+        self.assertEqual(device.light_type, 0)
+
     async def test_other_lights_are_turned_off_with_brightness_zero(self):
         device, client = self.make_device("NEEWER-RGB660")
         self.assertTrue(await device.turn_off())
