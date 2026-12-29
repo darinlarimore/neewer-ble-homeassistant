@@ -22,16 +22,20 @@ something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | Light | Type | Status |
 |---|---|---|
 | **CB60B** | 70W bi-color COB | Tested on 0.3.0 (two units), including effects |
+| **TL21C** | RGB wand | Tested on 0.3.0: on/off, brightness, color and color temperature |
 | **MS150B** | 130W bi-color COB | Tested up to 0.2.1; not yet re-tested on 0.3.0 |
+| **RGB1** | RGB light wand | Tested by its owner on this code, through an ESPHome Bluetooth proxy ([#13](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/13)) |
 | CB100C | RGB COB | Reported: color resets when brightness changes ([#4](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/4)); 0.3.0 should fix it, unconfirmed |
 | RGB168 | RGB panel | Reported: inconsistent response ([#8](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/8)) |
-| PL60C, AP150C | | Reported: discovered but no control ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
+| **GL1 Pro** | Bi-color key light | Tested by its owner on this code: on/off, brightness and color temperature ([#22](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/22)) |
+| **PL60C** | RGB panel | Commands tested by owners in the [phtg fork](https://github.com/phtg/neewer-ble-homeassistant) ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9), [#15](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/15)) |
+| **AP150C** | RGB panel | Commands tested by an owner in the phtg fork, with delays ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
 | SNL1320 | Bi-color panel | Reported: discovered but no control ([#10](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/10)) |
 | MS60C, CB300B, GL1 | COB and key lights | Untested |
 | RGB660, RGB660 PRO, RGB480, RGB530, RGB530 PRO, RGB176, RGB960 | RGB panels | Untested |
 | RGB512, RGB800 | RGB panels | Untested |
 | SL-80, SNL-660, SNL-530, SNL-480 | Bi-color panels | Untested |
-| RGB1, TL60 RGB | Wand and tube | Untested |
+| TL60 RGB | Tube | Untested |
 
 A light that is not in the table is set up as a generic bi-color light (3200 K to 5600 K). It may
 work, partly work or not respond: [ask for it to be added](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/new?template=new_model.yml).
