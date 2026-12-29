@@ -127,28 +127,7 @@ class NeewerLightDevice:
 
         cct_only lights use separate 0x82 (brightness) and 0x83 (temp) commands.
         """
-        name = self._name.upper()
-
-        # Remove common prefixes for matching
-        name_clean = name.replace("NEEWER-", "").replace("NEEWER", "").replace("-", "").replace(" ", "")
-
-        # Check for the model code or the model name in the device name; the longest match wins.
-        # The model name counts too, so a light added by hand as "Neewer CB60B" is recognized
-        # while it is switched off and its advertised name is not known.
-        best: dict | None = None
-        best_length = 0
-        for code, info in SUPPORTED_MODELS.items():
-            code_clean = code.upper().replace("-", "").replace(" ", "")
-            model_clean = info["name"].upper().replace("-", "").replace(" ", "")
-            for key in (code_clean, model_clean):
-                if key in name_clean and len(key) > best_length:
-                    best, best_length = info, len(key)
-        if best is None and name_clean:
-            # The device name is only a part of a model code
-            for code, info in SUPPORTED_MODELS.items():
-                if name_clean in code.upper().replace("-", "").replace(" ", ""):
-                    best = info
-                    break
+        best = match_model(self._name)
         if best is not None:
             _LOGGER.debug("Detected model: %s (light_type=%d, cct_only=%s)",
                           best["name"], best.get("light_type", 0), best.get("cct_only", False))
@@ -937,6 +916,80 @@ def _is_neewer_device(name: str) -> bool:
         return False
     name_upper = name.upper()
     return "NEEWER" in name_upper or name_upper.startswith("NW-")
+
+
+def _begins_with(name: str, key: str) -> bool:
+    """True if name, after a leading "NEEWER" or "NW-", begins with key and key ends at a separator or the end."""
+    for prefix in ("NEEWER", "NW-"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+            break
+    at = 0
+    for letter in key:
+        while at < len(name) and name[at] in "- ":
+            at += 1
+        if at == len(name) or name[at] != letter:
+            return False
+        at += 1
+    return at == len(name) or not name[at].isalnum()
+
+
+def match_model(name: str, partial: bool = True) -> dict | None:
+    """Return the supported model that a light name matches, or None.
+
+    With partial=False the name must begin with a whole model code or model name, after a
+    leading "NEEWER" or "NW-": a piece of a code, a code somewhere inside the name,
+    or a code that runs on into more letters or digits ("RGB 10" for RGB1) does not count.
+    Nor does a name in which the usual reading (partial=True) finds a different model.
+    """
+    name = name.upper()
+
+    # Remove common prefixes for matching
+    name_clean = name.replace("NEEWER-", "").replace("NEEWER", "").replace("-", "").replace(" ", "")
+
+    # Check for the model code or the model name in the device name; the longest match wins.
+    # The model name counts too, so a light added by hand as "Neewer CB60B" is recognized
+    # while it is switched off and its advertised name is not known.
+    best: dict | None = None
+    best_length = 0
+    for code, info in SUPPORTED_MODELS.items():
+        code_clean = code.upper().replace("-", "").replace(" ", "")
+        model_clean = info["name"].upper().replace("-", "").replace(" ", "")
+        for key in (code_clean, model_clean):
+            found = key in name_clean if partial else _begins_with(name, key)
+            if found and len(key) > best_length:
+                best, best_length = info, len(key)
+    if best is None and name_clean and partial:
+        # The device name is only a part of a model code
+        for code, info in SUPPORTED_MODELS.items():
+            if name_clean in code.upper().replace("-", "").replace(" ", ""):
+                best = info
+                break
+    if not partial and best is not None and best is not match_model(name):
+        # The usual reading sees another model in this name ("NEEWER-TL21C-20220035"). Use
+        # neither, or a restart without the light could pick the other one.
+        return None
+    return best
+
+
+def pick_light_name(*names: str | None) -> str | None:
+    """Return the name to take the model from.
+
+    That is the first name there is, normally the one Bluetooth reports. Only when it says
+    nothing about the light (a TL21C came up as "XT-" and its address) does the first later
+    name that matches a supported model take its place. A later name must begin with a whole
+    model code or model name: "Neewer 2" is a piece of several codes.
+    """
+    known = [name for name in names if name]
+    if not known:
+        return None
+    first = known[0]
+    if match_model(first) or _is_neewer_device(first):
+        return first
+    for name in known[1:]:
+        if match_model(name, partial=False):
+            return name
+    return first
 
 
 async def discover_neewer_lights(timeout: float = 10.0) -> list[BLEDevice]:
