@@ -23,6 +23,7 @@ CMD_GET_CHANNEL_STATUS = [0x78, 0x84, 0x00, 0xFC]  # Response type 1: current ch
 #       "effects": bool,                # Optional: built-in scene effects via the short 0x8B command
 #       "real_power": bool,             # Optional: "off" sends the power command instead of brightness 0
 #                                       #   (only for lights that stay reachable over Bluetooth in standby)
+#       "cct_suffix": tuple,            # Optional, light type 2: extra bytes at the end of the CCT command
 #   }
 #
 # Light types per NeewerLite-Python:
@@ -34,6 +35,10 @@ SUPPORTED_MODELS = {
     # MS Series (COB lights) - Infinity protocol
     "20220035": {"name": "MS150B", "rgb": False, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
     "20230080": {"name": "MS60C", "rgb": True, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
+    # MS150C (150 W RGBWW COB, 2025) advertises as "NW-20250031&...". It ignores the standard
+    # 0x87 CCT command (#18), so it gets the Infinity protocol of its MS150B and MS60C siblings,
+    # which works (checked on one unit).
+    "20250031": {"name": "MS150C", "rgb": True, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
 
     # RGB Panel lights - Standard protocol (type 0)
     "RGB660PRO": {"name": "RGB660 PRO", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
@@ -43,17 +48,34 @@ SUPPORTED_MODELS = {
     "RGB530PRO": {"name": "RGB530 PRO", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
     "RGB176": {"name": "RGB176", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
     "RGB960": {"name": "RGB960", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+    # Values from NeewerLite-Python; on/off, brightness, color temperature and RGB checked by an owner (#21).
+    "RGB450": {"name": "RGB450", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+
+    # Lights whose name begins with "RGB1". Without an entry of their own they were taken for the
+    # RGB1 wand and sent its Infinity and power commands. Values from NeewerLite-Python, none tried
+    # on a real light here (RGB168: #8).
+    "RGB18": {"name": "RGB18", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+    "RGB190": {"name": "RGB190", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+    "RGB168": {"name": "RGB168", "rgb": True, "cct_range": (2500, 8500), "cct_only": False, "light_type": 2},
+    "RGB140": {"name": "RGB140", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
+    "RGB1000": {"name": "RGB1000", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
+    "RGB1200": {"name": "RGB1200", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
 
     # SL/SNL Series (Bi-color panels) - CCT-only lights use separate commands
     "SL80": {"name": "SL-80", "rgb": False, "cct_range": (3200, 8500), "cct_only": True, "light_type": 0},
     "SNL660": {"name": "SNL-660", "rgb": False, "cct_range": (3200, 5600), "cct_only": True, "light_type": 0},
     "SNL530": {"name": "SNL-530", "rgb": False, "cct_range": (3200, 5600), "cct_only": True, "light_type": 0},
     "SNL480": {"name": "SNL-480", "rgb": False, "cct_range": (3200, 5600), "cct_only": True, "light_type": 0},
+    # Values from NeewerLite-Python, the same as the SNL-660. Not tried on a real light yet (#10).
+    "SNL1320": {"name": "SNL-1320", "rgb": False, "cct_range": (3200, 5600), "cct_only": True, "light_type": 0},
 
     # RGB panels - Infinity protocol. Values from the manufacturer's specifications; the commands
     # were checked by an owner of both lights (#9).
     "20220016": {"name": "PL60C", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
     "20240075": {"name": "AP150C", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
+    # SL90 Pro - advertises as "NW-20240073&...". NeewerLite-Python's values for the SL90 Pro;
+    # on/off, brightness and color checked by an owner in the phtg fork (#16).
+    "20240073": {"name": "SL90 Pro", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
 
     # GL1 Pro key light - advertises as "NEEWER-GL1 PRO" and takes the standard commands, with separate
     # ones for brightness and temperature, unlike the GL1. Checked on one unit, including power on/off.
@@ -89,6 +111,11 @@ SUPPORTED_MODELS = {
     "TL21C": {"name": "TL21C", "rgb": True, "cct_range": (2500, 8500), "cct_only": False, "light_type": 0},
     # The TL21C's values, tried on a real TL97C. The exact ends of its range are not confirmed.
     "TL97C": {"name": "TL97C", "rgb": True, "cct_range": (2500, 8500), "cct_only": False, "light_type": 0},
+    # TL120C tube - advertises as "NW-20240047&...". Standard commands, but its CCT command ends in
+    # two more zero bytes (keefo/NeewerLite#124). On/off, brightness and color checked by an owner
+    # in the phtg fork (#17).
+    "20240047": {"name": "TL120C", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 2,
+                 "cct_suffix": (0, 0)},
 }
 
 # Default values

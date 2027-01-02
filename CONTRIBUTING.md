@@ -61,6 +61,7 @@ A model is one entry in `SUPPORTED_MODELS` in `custom_components/neewer_ble/cons
 | `cct_only` | `True` for older bi-color lights that take brightness and temperature as two separate commands. |
 | `light_type` | `0` standard commands, `1` Infinity (commands carry the light's MAC address), `2` Infinity-hybrid. |
 | `effects` | Optional. `True` if the light has the built-in scene effects. |
+| `cct_suffix` | Optional, `light_type` 2 only. Extra bytes a light wants at the end of its color temperature command: `(0, 0)` on the TL120C. |
 | `real_power` | Optional. `True` only if the light keeps advertising and accepts connections after a power-off command. Others are turned "off" with brightness 0, because the power command puts some lights into a sleep that Bluetooth cannot wake. |
 
 The NeewerLite-Python source lists most models with these values. If you take them from there,
