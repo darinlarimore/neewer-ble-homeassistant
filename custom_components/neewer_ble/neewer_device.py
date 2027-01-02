@@ -25,6 +25,7 @@ from .const import (
     MAX_CONNECTION_RETRIES,
     NEEWER_NOTIFY_CHARACTERISTIC_UUID,
     NEEWER_WRITE_CHARACTERISTIC_UUID,
+    RGB_SCENES,
     SUPPORTED_MODELS,
 )
 
@@ -40,6 +41,7 @@ STD_BRI_CMD = 0x82     # 130 - Brightness only (for old CCT lights)
 STD_TEMP_CMD = 0x83    # 131 - Color temperature only (for old CCT lights)
 STD_HSI_CMD = 0x86     # 134 - HSI mode (hue, sat, brightness)
 STD_CCT_CMD = 0x87     # 135 - CCT mode (brightness, temp, GM)
+STD_SCENE_CMD = 0x88   # 136 - Scene of an older RGB panel (brightness, scene number)
 STD_FX_CMD = 0x8B      # 139 - Scene effect (effect id, then its parameters)
 
 # Infinity protocol command bytes
@@ -75,6 +77,7 @@ class NeewerLightDevice:
         default_brightness: int = 100,
         default_color_temp: int = 3200,
         disconnect_after: int = DEFAULT_DISCONNECT_AFTER,
+        keep_connected: bool = False,
     ) -> None:
         """Initialize the Neewer light device."""
         self._ble_device = ble_device
@@ -82,6 +85,7 @@ class NeewerLightDevice:
         self._connect_lock = asyncio.Lock()
         self._command_lock = asyncio.Lock()
         self._disconnect_after = disconnect_after
+        self._keep_connected = keep_connected
         self._disconnect_timer: asyncio.TimerHandle | None = None
         self._idle_task: asyncio.Task | None = None
         self._listeners: list[Callable[[], None]] = []
@@ -188,9 +192,11 @@ class NeewerLightDevice:
     @property
     def effect_list(self) -> list[str] | None:
         """Return the built-in effects of this model, or None if it has none."""
-        if not self._model_info.get("effects", False):
-            return None
-        return [EFFECT_OFF, *CCT_EFFECTS]
+        if self._model_info.get("effects", False):
+            return [EFFECT_OFF, *CCT_EFFECTS]
+        if self._model_info.get("scenes", False):
+            return [EFFECT_OFF, *RGB_SCENES]
+        return None
 
     @property
     def color_temp_range(self) -> tuple[int, int]:
@@ -314,12 +320,17 @@ class NeewerLightDevice:
             self._disconnect_timer = None
 
     async def _after_command(self) -> None:
-        """Keep the connection open for a while, or close it right away when set to 0."""
+        """Keep the connection open for good or for a while, or close it right away when set to 0."""
         self._mark_reached()
         self._cancel_disconnect_timer()
+        if self._keep_connected:
+            return
         if self._disconnect_after <= 0:
             await self._close()
             return
+        self._start_disconnect_timer()
+
+    def _start_disconnect_timer(self) -> None:
         self._disconnect_timer = asyncio.get_running_loop().call_later(
             self._disconnect_after, self._idle_timeout
         )
@@ -330,8 +341,8 @@ class NeewerLightDevice:
 
     async def _idle_disconnect(self) -> None:
         async with self._command_lock:
-            if self._disconnect_timer is not None:
-                return  # a command came in meanwhile and wants the connection kept
+            if self._disconnect_timer is not None or self._keep_connected:
+                return  # a command or a changed option meanwhile wants the connection kept
             _LOGGER.debug("Closing idle connection to %s", self._name)
             await self._close()
 
@@ -462,7 +473,8 @@ class NeewerLightDevice:
         From NeewerLite-Python, based on light_type:
         - Type 0 (standard): [0x78, 0x87, 0x02, brightness, temp] + checksum (5 bytes, no GM)
         - Type 1 (infinity): [0x78, 0x90, 0x0B, MAC(6), 0x87, brightness, temp, GM, 0x04] + checksum
-        - Type 2 (infinity-hybrid): [0x78, 0x87, 0x03, brightness, temp, GM] + checksum (6 bytes)
+        - Type 2 (infinity-hybrid): [0x78, 0x87, 0x03, brightness, temp, GM] + checksum (6 bytes).
+          A model's "cct_suffix" bytes follow the GM and count in the length (TL120C: two zeros).
 
         Args:
             brightness: 0-100
@@ -477,7 +489,8 @@ class NeewerLightDevice:
             cmd.extend([STD_CCT_CMD, brightness, temp_byte, gm_value, 0x04])
         elif self.light_type == 2:
             # Infinity-hybrid (type 2): [0x78, 0x87, 0x03, brightness, temp, GM] + checksum
-            cmd = [0x78, STD_CCT_CMD, 0x03, brightness, temp_byte, gm_value]
+            params = [brightness, temp_byte, gm_value, *self._model_info.get("cct_suffix", ())]
+            cmd = [0x78, STD_CCT_CMD, len(params), *params]
         else:
             # Standard (type 0): [0x78, 0x87, 0x02, brightness, temp] + checksum (no GM!)
             cmd = [0x78, STD_CCT_CMD, 0x02, brightness, temp_byte]
@@ -555,7 +568,11 @@ class NeewerLightDevice:
         """Build a scene effect command: [0x78, 0x8B, length, effect id, parameters...] + checksum.
 
         The effect takes the current brightness and color temperature.
+
+        The older RGB panels take a scene instead: [0x78, 0x88, 0x02, brightness, scene] + checksum.
         """
+        if self._model_info.get("scenes", False):
+            return self._add_checksum([0x78, STD_SCENE_CMD, 0x02, self._brightness, RGB_SCENES[effect]])
         effect_id, layout = CCT_EFFECTS[effect]
         min_k, max_k = self.color_temp_range
         values = {
@@ -688,6 +705,9 @@ class NeewerLightDevice:
         if color_temp_kelvin is not None:
             self._kelvin = self._snap_kelvin(color_temp_kelvin)
             self._hs_mode = False
+            if self._model_info.get("scenes", False):
+                # A scene has its own colors: choosing a white ends it
+                self._effect = None
 
         # For RGB lights with hue/saturation
         if self.supports_rgb and hue is not None:
@@ -700,9 +720,11 @@ class NeewerLightDevice:
         if effect is not None:
             if effect == EFFECT_OFF:
                 self._effect = None
-            elif self.effect_list and effect in CCT_EFFECTS:
+            elif effect in (self.effect_list or ()):
                 self._effect = effect
-                self._hs_mode = False
+                if effect in CCT_EFFECTS and not self._model_info.get("scenes", False):
+                    # These effects play on the white; a scene leaves the color for when it ends
+                    self._hs_mode = False
             else:
                 _LOGGER.warning("%s has no effect %r", self._name, effect)
 
@@ -895,18 +917,26 @@ class NeewerLightDevice:
         brightness: int,
         color_temp_kelvin: int,
         disconnect_after: int | None = None,
+        keep_connected: bool | None = None,
     ) -> None:
         """Update default values (called when options change)."""
         self._default_brightness = brightness
         self._default_color_temp = color_temp_kelvin
         if disconnect_after is not None:
             self._disconnect_after = disconnect_after
+        if keep_connected is not None:
+            self._keep_connected = keep_connected
+        # An open connection follows the new setting from now on, not from the next command.
+        self._cancel_disconnect_timer()
+        if self.is_connected and not self._keep_connected:
+            self._start_disconnect_timer()
         _LOGGER.debug(
-            "Updated defaults for %s: brightness=%d, color_temp=%dK, disconnect_after=%ss",
+            "Updated defaults for %s: brightness=%d, color_temp=%dK, disconnect_after=%ss, keep_connected=%s",
             self._name,
             brightness,
             color_temp_kelvin,
             self._disconnect_after,
+            self._keep_connected,
         )
 
 

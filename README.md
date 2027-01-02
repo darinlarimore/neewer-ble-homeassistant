@@ -27,14 +27,19 @@ something yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 | **MS150B** | 130W bi-color COB | Tested up to 0.2.1; not yet re-tested on 0.3.0 |
 | **RGB1** | RGB light wand | Tested by its owner on this code, through an ESPHome Bluetooth proxy ([#13](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/13)) |
 | CB100C | RGB COB | Reported: color resets when brightness changes ([#4](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/4)); 0.3.0 should fix it, unconfirmed |
-| RGB168 | RGB panel | Reported: inconsistent response ([#8](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/8)) |
+| RGB168 | RGB panel | Reported: inconsistent response ([#8](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/8)). It now has its own commands instead of the RGB1 wand's; unconfirmed |
 | **GL1 Pro** | Bi-color key light | Tested by its owner on this code: on/off, brightness and color temperature ([#22](https://github.com/darinlarimore/neewer-ble-homeassistant/pull/22)) |
 | **PL60C** | RGB panel | Commands tested by owners in the [phtg fork](https://github.com/phtg/neewer-ble-homeassistant) ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9), [#15](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/15)) |
 | **AP150C** | RGB panel | Commands tested by an owner in the phtg fork, with delays ([#9](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/9)) |
-| SNL1320 | Bi-color panel | Reported: discovered but no control ([#10](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/10)) |
+| SNL1320 | Bi-color panel | Reported: discovered but no control ([#10](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/10)). Now set up like the SNL-660; unconfirmed |
+| **RGB450** | RGB panel | Commands tested by an owner in the phtg fork: on/off, brightness, color temperature, RGB ([#21](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/21)) |
+| **TL120C** | RGB tube | Commands tested by an owner in the phtg fork: on/off, brightness, color ([#17](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/17)) |
+| **SL90 Pro** | RGB panel | Commands tested by an owner in the phtg fork: on/off, brightness, color; the light answers slowly ([#16](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/16)) |
+| **MS150C** | 150W RGB COB | Tested on 0.3.1: on/off, brightness, color temperature, RGB ([#18](https://github.com/darinlarimore/neewer-ble-homeassistant/issues/18)) |
 | MS60C, CB300B, GL1 | COB and key lights | Untested |
 | RGB660, RGB660 PRO, RGB480, RGB530, RGB530 PRO, RGB176, RGB960 | RGB panels | Untested |
 | RGB512, RGB800 | RGB panels | Untested |
+| RGB18, RGB190, RGB140, RGB1000, RGB1200 | RGB lights | Untested |
 | SL-80, SNL-660, SNL-530, SNL-480 | Bi-color panels | Untested |
 | TL60 RGB | Tube | Untested |
 
@@ -46,7 +51,8 @@ work, partly work or not respond: [ask for it to be added](https://github.com/da
 - **Brightness control** (0-100%)
 - **Color temperature control** (varies by model, typically 2700K-6500K)
 - **RGB color control** (for supported models)
-- **Built-in effects** (CB60B: lightning, paparazzi, candlelight, TV screen and eight more)
+- **Built-in effects** (CB60B: lightning, paparazzi, candlelight, TV screen and eight more;
+  the older RGB panels: their nine scenes, not yet confirmed on a real light)
 - **Auto-discovery** via Home Assistant's Bluetooth integration
 - **Manual device entry** for devices not auto-discovered
 
@@ -97,6 +103,10 @@ Each light has options under **Configure** on its page:
   command (10 minutes by default). While it is open, the next command arrives at once instead of
   after a reconnect of about 3 seconds, **but the Neewer phone app cannot connect to the light**.
   Set it to 0 to close the connection after every command.
+- **Never close the Bluetooth connection**: the connection stays open until the light loses power
+  or goes out of range, and the next command opens it again. For a light that is slow or hard to
+  connect to, for example at the edge of a Bluetooth proxy's range. The Neewer app cannot connect
+  to the light while this is on.
 
 ## Usage
 
@@ -166,7 +176,7 @@ and how to turn on debug logging.
 
 Home Assistant keeps its connection to the light open for a while after a command, and a light
 accepts one connection at a time. Set **Keep the Bluetooth connection open** to 0 in the light's
-options, or wait for it to close.
+options and turn **Never close the Bluetooth connection** off, or wait for it to close.
 
 ## Contributing
 

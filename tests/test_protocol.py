@@ -188,6 +188,23 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(connect.await_count, 2)
         self.assertEqual(client.disconnect.await_count, 2)
 
+    async def test_a_connection_set_to_stay_open_is_not_closed_on_a_timer(self):
+        device, client = self.make_device(connected=False)
+        # Even with no seconds to keep it: "never close" wins.
+        device.set_defaults(100, 3200, disconnect_after=0, keep_connected=True)
+        with patch.object(protocol, "establish_connection", AsyncMock(return_value=client)) as connect:
+            await device.turn_on(brightness=30)
+            await device.turn_on(brightness=40)
+        connect.assert_awaited_once()
+        client.disconnect.assert_not_awaited()
+        self.assertIsNone(device._disconnect_timer)
+        # Turned off again, the open connection gets its timer back at once.
+        device.set_defaults(100, 3200, disconnect_after=600, keep_connected=False)
+        self.assertIsNotNone(device._disconnect_timer)
+        # And turned on, the timer of a connection that is already open stops.
+        device.set_defaults(100, 3200, disconnect_after=600, keep_connected=True)
+        self.assertIsNone(device._disconnect_timer)
+
     async def test_simultaneous_connects_share_one_connection(self):
         device, client = self.make_device(connected=False)
 
@@ -223,6 +240,91 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(device.model_name, "TL97C")
         self.assertTrue(device.supports_rgb)
         self.assertEqual(device.light_type, 0)
+
+    def test_lights_named_rgb1_and_more_digits_are_not_taken_for_the_rgb1_wand(self):
+        # "RGB1" is inside all of these names; the longer model must win (RGB168: issue #8).
+        for name, light_type in [("NEEWER-RGB168", 2), ("NEEWER-RGB18", 0), ("NEEWER-RGB190", 0),
+                                 ("NEEWER-RGB140", 1), ("NEEWER-RGB1000", 1), ("NEEWER-RGB1200", 1)]:
+            device, _ = self.make_device(name)
+            self.assertEqual(device.model_name, name.removeprefix("NEEWER-"))
+            self.assertEqual(device.light_type, light_type, name)
+            self.assertFalse(device.uses_real_power, name)
+        device, _ = self.make_device("NEEWER-RGB168")
+        self.assertEqual(bytes(device._build_cct_command(50, 44)), bytes.fromhex("78 87 03 32 2c 32 92"))
+        self.assertEqual(self.make_device("NEEWER-RGB1")[0].model_name, "RGB1")
+
+    def test_rgb450_and_snl1320_are_recognised_by_their_names(self):
+        device, _ = self.make_device("NEEWER-RGB450")
+        self.assertEqual(device.model_name, "RGB450")
+        self.assertTrue(device.supports_rgb)
+        self.assertEqual(device.light_type, 0)
+        self.assertEqual(bytes(device._build_hsi_command(300, 100, 50)), bytes.fromhex("78 86 04 2c 01 64 32 c5"))
+        device, _ = self.make_device("NEEWER-SNL1320")
+        self.assertEqual(device.model_name, "SNL-1320")
+        self.assertTrue(device.is_cct_only)
+        self.assertEqual(device.color_temp_range, (3200, 5600))
+
+    def test_tl120c_takes_the_standard_commands_with_a_longer_cct_command(self):
+        device, _ = self.make_device("NW-20240047&34980400")
+        self.assertEqual(device.model_name, "TL120C")
+        self.assertTrue(device.supports_rgb)
+        self.assertEqual(device.color_temp_range, (2500, 10000))
+        # Brightness 50, 4400 K, neutral green-magenta, then the two zero bytes.
+        self.assertEqual(bytes(device._build_cct_command(50, 44)), bytes.fromhex("78 87 05 32 2c 32 00 00 94"))
+        self.assertEqual(bytes(device._build_hsi_command(300, 100, 50)), bytes.fromhex("78 86 04 2c 01 64 32 c5"))
+
+    def test_sl90_pro_is_recognised_by_its_code_and_takes_the_infinity_commands(self):
+        device, _ = self.make_device("NW-20240073&34980400")
+        self.assertEqual(device.model_name, "SL90 Pro")
+        self.assertTrue(device.supports_rgb)
+        self.assertTrue(device.uses_infinity_protocol)
+        self.assertEqual(device.color_temp_range, (2500, 10000))
+        self.assertEqual(
+            bytes(device._build_cct_command(50, 44)),
+            bytes.fromhex("78 90 0b 12 34 56 78 9a bc 87 32 2c 32 04 98"),
+        )
+
+    def test_ms150c_is_recognised_by_its_code_and_takes_the_infinity_commands(self):
+        device, _ = self.make_device("NW-20250031&A6770600")
+        self.assertEqual(device.model_name, "MS150C")
+        self.assertTrue(device.supports_rgb)
+        self.assertTrue(device.uses_infinity_protocol)
+        self.assertEqual(device.color_temp_range, (2700, 6500))
+
+    async def test_an_older_rgb_panel_plays_its_scenes_with_the_scene_command(self):
+        device, client = self.make_device("NEEWER-RGB530 PRO")
+        self.assertEqual(device.model_name, "RGB530 PRO")
+        self.assertEqual(device.effect_list[:3], ["off", "Cop car", "Ambulance"])
+        self.assertEqual(len(device.effect_list), 10)
+        await device.set_rgb(240, 100, 30)
+        # Party is scene 5, at brightness 60.
+        self.assertTrue(await device.turn_on(brightness=60, effect="Party"))
+        self.assertEqual(self.written(client)[-1], bytes.fromhex("78 88 02 3c 05 43"))
+        self.assertEqual(device.effect, "Party")
+        # A brightness change keeps the scene; "off" goes back to the color from before.
+        await device.turn_on(brightness=40)
+        self.assertEqual(self.written(client)[-1], bytes.fromhex("78 88 02 28 05 2f"))
+        await device.turn_on(effect="off")
+        self.assertEqual(self.written(client)[-1][1], 0x86)
+        self.assertIsNone(device.effect)
+        # Choosing a white or a color ends a scene as well.
+        await device.turn_on(effect="Candlelight")
+        await device.turn_on(color_temp_kelvin=4400)
+        self.assertEqual(self.written(client)[-1][1], 0x87)
+        self.assertIsNone(device.effect)
+
+    async def test_lights_without_scenes_or_effects_refuse_them(self):
+        device, client = self.make_device("NEEWER-TL97C")
+        self.assertIsNone(device.effect_list)
+        await device.turn_on(effect="Party")
+        self.assertIsNone(device.effect)
+        # The CB60B keeps its own effects and their command.
+        device, client = self.make_device("NW-20220014&0A1B2C")
+        self.assertNotIn("Party", device.effect_list)
+        await device.turn_on(effect="Lightning")
+        self.assertEqual(self.written(client)[-1][1], 0x8B)
+        await device.turn_on(effect="Party")
+        self.assertEqual(device.effect, "Lightning")
 
     async def test_other_lights_are_turned_off_with_brightness_zero(self):
         device, client = self.make_device("NEEWER-RGB660")
