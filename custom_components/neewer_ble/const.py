@@ -21,6 +21,7 @@ CMD_GET_CHANNEL_STATUS = [0x78, 0x84, 0x00, 0xFC]  # Response type 1: current ch
 #       "cct_only": bool,               # True = use separate 0x82/0x83 commands (old CCT-only lights)
 #       "light_type": int,              # 0=standard, 1=infinity, 2=infinity-hybrid
 #       "effects": bool,                # Optional: built-in scene effects via the short 0x8B command
+#       "scenes": bool,                 # Optional: the nine scenes of the older RGB panels via the 0x88 command
 #       "real_power": bool,             # Optional: "off" sends the power command instead of brightness 0
 #                                       #   (only for lights that stay reachable over Bluetooth in standby)
 #       "cct_suffix": tuple,            # Optional, light type 2: extra bytes at the end of the CCT command
@@ -40,22 +41,33 @@ SUPPORTED_MODELS = {
     # which works (checked on one unit).
     "20250031": {"name": "MS150C", "rgb": True, "cct_range": (2700, 6500), "cct_only": False, "light_type": 1},
 
-    # RGB Panel lights - Standard protocol (type 0)
-    "RGB660PRO": {"name": "RGB660 PRO", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB660": {"name": "RGB660", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB480": {"name": "RGB480", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB530": {"name": "RGB530", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB530PRO": {"name": "RGB530 PRO", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB176": {"name": "RGB176", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB960": {"name": "RGB960", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+    # RGB Panel lights - Standard protocol (type 0). NeewerLite-Python sends these older lights
+    # their scenes with the 0x88 command; not tried on a real light here yet (#20).
+    "RGB660PRO": {"name": "RGB660 PRO", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+                  "scenes": True},
+    "RGB660": {"name": "RGB660", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
+    "RGB480": {"name": "RGB480", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
+    "RGB530": {"name": "RGB530", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
+    "RGB530PRO": {"name": "RGB530 PRO", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+                  "scenes": True},
+    "RGB176": {"name": "RGB176", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
+    "RGB960": {"name": "RGB960", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
     # Values from NeewerLite-Python; on/off, brightness, color temperature and RGB checked by an owner (#21).
-    "RGB450": {"name": "RGB450", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+    "RGB450": {"name": "RGB450", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
 
     # Lights whose name begins with "RGB1". Without an entry of their own they were taken for the
     # RGB1 wand and sent its Infinity and power commands. Values from NeewerLite-Python, none tried
     # on a real light here (RGB168: #8).
-    "RGB18": {"name": "RGB18", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
-    "RGB190": {"name": "RGB190", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0},
+    "RGB18": {"name": "RGB18", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+              "scenes": True},
+    "RGB190": {"name": "RGB190", "rgb": True, "cct_range": (3200, 5600), "cct_only": False, "light_type": 0,
+               "scenes": True},
     "RGB168": {"name": "RGB168", "rgb": True, "cct_range": (2500, 8500), "cct_only": False, "light_type": 2},
     "RGB140": {"name": "RGB140", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
     "RGB1000": {"name": "RGB1000", "rgb": True, "cct_range": (2500, 10000), "cct_only": False, "light_type": 1},
@@ -158,6 +170,19 @@ CCT_EFFECTS: dict[str, tuple[int, tuple]] = {
     "Brightness loop": (0x0E, (0, "dim", "bri", 0, 0, "cct", "speed")),
     "TV screen": (0x0F, ("dim", "bri", "cct", "gm", "speed")),
     "Fireworks": (0x10, ("bri", 0, "speed", "sparks")),
+}
+# Scenes of the older RGB panels (0x88 command: brightness, then the scene number;
+# names and numbers from NeewerLite-Python).
+RGB_SCENES: dict[str, int] = {
+    "Cop car": 1,
+    "Ambulance": 2,
+    "Fire engine": 3,
+    "Fireworks": 4,
+    "Party": 5,
+    "Candlelight": 6,
+    "Lightning": 7,
+    "Paparazzi": 8,
+    "TV screen": 9,
 }
 EFFECT_SPEED = 5
 EFFECT_SPARKS = 5

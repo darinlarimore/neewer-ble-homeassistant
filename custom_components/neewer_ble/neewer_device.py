@@ -25,6 +25,7 @@ from .const import (
     MAX_CONNECTION_RETRIES,
     NEEWER_NOTIFY_CHARACTERISTIC_UUID,
     NEEWER_WRITE_CHARACTERISTIC_UUID,
+    RGB_SCENES,
     SUPPORTED_MODELS,
 )
 
@@ -40,6 +41,7 @@ STD_BRI_CMD = 0x82     # 130 - Brightness only (for old CCT lights)
 STD_TEMP_CMD = 0x83    # 131 - Color temperature only (for old CCT lights)
 STD_HSI_CMD = 0x86     # 134 - HSI mode (hue, sat, brightness)
 STD_CCT_CMD = 0x87     # 135 - CCT mode (brightness, temp, GM)
+STD_SCENE_CMD = 0x88   # 136 - Scene of an older RGB panel (brightness, scene number)
 STD_FX_CMD = 0x8B      # 139 - Scene effect (effect id, then its parameters)
 
 # Infinity protocol command bytes
@@ -190,9 +192,11 @@ class NeewerLightDevice:
     @property
     def effect_list(self) -> list[str] | None:
         """Return the built-in effects of this model, or None if it has none."""
-        if not self._model_info.get("effects", False):
-            return None
-        return [EFFECT_OFF, *CCT_EFFECTS]
+        if self._model_info.get("effects", False):
+            return [EFFECT_OFF, *CCT_EFFECTS]
+        if self._model_info.get("scenes", False):
+            return [EFFECT_OFF, *RGB_SCENES]
+        return None
 
     @property
     def color_temp_range(self) -> tuple[int, int]:
@@ -564,7 +568,11 @@ class NeewerLightDevice:
         """Build a scene effect command: [0x78, 0x8B, length, effect id, parameters...] + checksum.
 
         The effect takes the current brightness and color temperature.
+
+        The older RGB panels take a scene instead: [0x78, 0x88, 0x02, brightness, scene] + checksum.
         """
+        if self._model_info.get("scenes", False):
+            return self._add_checksum([0x78, STD_SCENE_CMD, 0x02, self._brightness, RGB_SCENES[effect]])
         effect_id, layout = CCT_EFFECTS[effect]
         min_k, max_k = self.color_temp_range
         values = {
@@ -697,6 +705,9 @@ class NeewerLightDevice:
         if color_temp_kelvin is not None:
             self._kelvin = self._snap_kelvin(color_temp_kelvin)
             self._hs_mode = False
+            if self._model_info.get("scenes", False):
+                # A scene has its own colors: choosing a white ends it
+                self._effect = None
 
         # For RGB lights with hue/saturation
         if self.supports_rgb and hue is not None:
@@ -709,9 +720,11 @@ class NeewerLightDevice:
         if effect is not None:
             if effect == EFFECT_OFF:
                 self._effect = None
-            elif self.effect_list and effect in CCT_EFFECTS:
+            elif effect in (self.effect_list or ()):
                 self._effect = effect
-                self._hs_mode = False
+                if effect in CCT_EFFECTS and not self._model_info.get("scenes", False):
+                    # These effects play on the white; a scene leaves the color for when it ends
+                    self._hs_mode = False
             else:
                 _LOGGER.warning("%s has no effect %r", self._name, effect)
 

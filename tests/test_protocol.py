@@ -291,6 +291,41 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(device.uses_infinity_protocol)
         self.assertEqual(device.color_temp_range, (2700, 6500))
 
+    async def test_an_older_rgb_panel_plays_its_scenes_with_the_scene_command(self):
+        device, client = self.make_device("NEEWER-RGB530 PRO")
+        self.assertEqual(device.model_name, "RGB530 PRO")
+        self.assertEqual(device.effect_list[:3], ["off", "Cop car", "Ambulance"])
+        self.assertEqual(len(device.effect_list), 10)
+        await device.set_rgb(240, 100, 30)
+        # Party is scene 5, at brightness 60.
+        self.assertTrue(await device.turn_on(brightness=60, effect="Party"))
+        self.assertEqual(self.written(client)[-1], bytes.fromhex("78 88 02 3c 05 43"))
+        self.assertEqual(device.effect, "Party")
+        # A brightness change keeps the scene; "off" goes back to the color from before.
+        await device.turn_on(brightness=40)
+        self.assertEqual(self.written(client)[-1], bytes.fromhex("78 88 02 28 05 2f"))
+        await device.turn_on(effect="off")
+        self.assertEqual(self.written(client)[-1][1], 0x86)
+        self.assertIsNone(device.effect)
+        # Choosing a white or a color ends a scene as well.
+        await device.turn_on(effect="Candlelight")
+        await device.turn_on(color_temp_kelvin=4400)
+        self.assertEqual(self.written(client)[-1][1], 0x87)
+        self.assertIsNone(device.effect)
+
+    async def test_lights_without_scenes_or_effects_refuse_them(self):
+        device, client = self.make_device("NEEWER-TL97C")
+        self.assertIsNone(device.effect_list)
+        await device.turn_on(effect="Party")
+        self.assertIsNone(device.effect)
+        # The CB60B keeps its own effects and their command.
+        device, client = self.make_device("NW-20220014&0A1B2C")
+        self.assertNotIn("Party", device.effect_list)
+        await device.turn_on(effect="Lightning")
+        self.assertEqual(self.written(client)[-1][1], 0x8B)
+        await device.turn_on(effect="Party")
+        self.assertEqual(device.effect, "Lightning")
+
     async def test_other_lights_are_turned_off_with_brightness_zero(self):
         device, client = self.make_device("NEEWER-RGB660")
         self.assertTrue(await device.turn_off())
