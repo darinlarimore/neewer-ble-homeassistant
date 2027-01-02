@@ -75,6 +75,7 @@ class NeewerLightDevice:
         default_brightness: int = 100,
         default_color_temp: int = 3200,
         disconnect_after: int = DEFAULT_DISCONNECT_AFTER,
+        keep_connected: bool = False,
     ) -> None:
         """Initialize the Neewer light device."""
         self._ble_device = ble_device
@@ -82,6 +83,7 @@ class NeewerLightDevice:
         self._connect_lock = asyncio.Lock()
         self._command_lock = asyncio.Lock()
         self._disconnect_after = disconnect_after
+        self._keep_connected = keep_connected
         self._disconnect_timer: asyncio.TimerHandle | None = None
         self._idle_task: asyncio.Task | None = None
         self._listeners: list[Callable[[], None]] = []
@@ -314,12 +316,17 @@ class NeewerLightDevice:
             self._disconnect_timer = None
 
     async def _after_command(self) -> None:
-        """Keep the connection open for a while, or close it right away when set to 0."""
+        """Keep the connection open for good or for a while, or close it right away when set to 0."""
         self._mark_reached()
         self._cancel_disconnect_timer()
+        if self._keep_connected:
+            return
         if self._disconnect_after <= 0:
             await self._close()
             return
+        self._start_disconnect_timer()
+
+    def _start_disconnect_timer(self) -> None:
         self._disconnect_timer = asyncio.get_running_loop().call_later(
             self._disconnect_after, self._idle_timeout
         )
@@ -330,8 +337,8 @@ class NeewerLightDevice:
 
     async def _idle_disconnect(self) -> None:
         async with self._command_lock:
-            if self._disconnect_timer is not None:
-                return  # a command came in meanwhile and wants the connection kept
+            if self._disconnect_timer is not None or self._keep_connected:
+                return  # a command or a changed option meanwhile wants the connection kept
             _LOGGER.debug("Closing idle connection to %s", self._name)
             await self._close()
 
@@ -895,18 +902,26 @@ class NeewerLightDevice:
         brightness: int,
         color_temp_kelvin: int,
         disconnect_after: int | None = None,
+        keep_connected: bool | None = None,
     ) -> None:
         """Update default values (called when options change)."""
         self._default_brightness = brightness
         self._default_color_temp = color_temp_kelvin
         if disconnect_after is not None:
             self._disconnect_after = disconnect_after
+        if keep_connected is not None:
+            self._keep_connected = keep_connected
+        # An open connection follows the new setting from now on, not from the next command.
+        self._cancel_disconnect_timer()
+        if self.is_connected and not self._keep_connected:
+            self._start_disconnect_timer()
         _LOGGER.debug(
-            "Updated defaults for %s: brightness=%d, color_temp=%dK, disconnect_after=%ss",
+            "Updated defaults for %s: brightness=%d, color_temp=%dK, disconnect_after=%ss, keep_connected=%s",
             self._name,
             brightness,
             color_temp_kelvin,
             self._disconnect_after,
+            self._keep_connected,
         )
 
 
