@@ -462,7 +462,8 @@ class NeewerLightDevice:
         From NeewerLite-Python, based on light_type:
         - Type 0 (standard): [0x78, 0x87, 0x02, brightness, temp] + checksum (5 bytes, no GM)
         - Type 1 (infinity): [0x78, 0x90, 0x0B, MAC(6), 0x87, brightness, temp, GM, 0x04] + checksum
-        - Type 2 (infinity-hybrid): [0x78, 0x87, 0x03, brightness, temp, GM] + checksum (6 bytes)
+        - Type 2 (infinity-hybrid): [0x78, 0x87, 0x03, brightness, temp, GM] + checksum (6 bytes).
+          A model's "cct_suffix" bytes follow the GM and count in the length (TL120C: two zeros).
 
         Args:
             brightness: 0-100
@@ -477,7 +478,8 @@ class NeewerLightDevice:
             cmd.extend([STD_CCT_CMD, brightness, temp_byte, gm_value, 0x04])
         elif self.light_type == 2:
             # Infinity-hybrid (type 2): [0x78, 0x87, 0x03, brightness, temp, GM] + checksum
-            cmd = [0x78, STD_CCT_CMD, 0x03, brightness, temp_byte, gm_value]
+            params = [brightness, temp_byte, gm_value, *self._model_info.get("cct_suffix", ())]
+            cmd = [0x78, STD_CCT_CMD, len(params), *params]
         else:
             # Standard (type 0): [0x78, 0x87, 0x02, brightness, temp] + checksum (no GM!)
             cmd = [0x78, STD_CCT_CMD, 0x02, brightness, temp_byte]
