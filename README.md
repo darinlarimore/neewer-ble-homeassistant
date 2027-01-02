@@ -51,7 +51,8 @@ work, partly work or not respond: [ask for it to be added](https://github.com/da
 - **Brightness control** (0-100%)
 - **Color temperature control** (varies by model, typically 2700K-6500K)
 - **RGB color control** (for supported models)
-- **Built-in effects** (CB60B: lightning, paparazzi, candlelight, TV screen and eight more)
+- **Built-in effects** (CB60B: lightning, paparazzi, candlelight, TV screen and eight more;
+  the older RGB panels: their nine scenes, not yet confirmed on a real light)
 - **Auto-discovery** via Home Assistant's Bluetooth integration
 - **Manual device entry** for devices not auto-discovered
 
