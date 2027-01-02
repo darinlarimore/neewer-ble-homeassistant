@@ -126,6 +126,7 @@ DEFAULT_COLOR_TEMP = 3200
 CONF_DEFAULT_BRIGHTNESS = "default_brightness"
 CONF_DEFAULT_COLOR_TEMP = "default_color_temp"
 CONF_DISCONNECT_AFTER = "disconnect_after"
+CONF_KEEP_CONNECTED = "keep_connected"
 
 # Config entry data: the name the light advertises (it carries the model code)
 CONF_LOCAL_NAME = "local_name"
@@ -133,7 +134,9 @@ CONF_LOCAL_NAME = "local_name"
 # Seconds the Bluetooth connection stays open after the last command.
 # Connecting takes about 3 s, a command on an open connection a few milliseconds.
 # 0 disconnects after every command (the light is then free for the Neewer app at once).
+# With "keep connected" the connection is never closed on a timer, whatever the seconds say.
 DEFAULT_DISCONNECT_AFTER = 600
+DEFAULT_KEEP_CONNECTED = False
 MAX_DISCONNECT_AFTER = 86400
 
 # Built-in scene effects of bi-color lights (short 0x8B command, from NeewerLite-Python).

@@ -188,6 +188,23 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(connect.await_count, 2)
         self.assertEqual(client.disconnect.await_count, 2)
 
+    async def test_a_connection_set_to_stay_open_is_not_closed_on_a_timer(self):
+        device, client = self.make_device(connected=False)
+        # Even with no seconds to keep it: "never close" wins.
+        device.set_defaults(100, 3200, disconnect_after=0, keep_connected=True)
+        with patch.object(protocol, "establish_connection", AsyncMock(return_value=client)) as connect:
+            await device.turn_on(brightness=30)
+            await device.turn_on(brightness=40)
+        connect.assert_awaited_once()
+        client.disconnect.assert_not_awaited()
+        self.assertIsNone(device._disconnect_timer)
+        # Turned off again, the open connection gets its timer back at once.
+        device.set_defaults(100, 3200, disconnect_after=600, keep_connected=False)
+        self.assertIsNotNone(device._disconnect_timer)
+        # And turned on, the timer of a connection that is already open stops.
+        device.set_defaults(100, 3200, disconnect_after=600, keep_connected=True)
+        self.assertIsNone(device._disconnect_timer)
+
     async def test_simultaneous_connects_share_one_connection(self):
         device, client = self.make_device(connected=False)
 

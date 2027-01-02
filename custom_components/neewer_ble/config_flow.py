@@ -26,7 +26,9 @@ from .const import (
     CONF_DEFAULT_BRIGHTNESS,
     CONF_DEFAULT_COLOR_TEMP,
     CONF_DISCONNECT_AFTER,
+    CONF_KEEP_CONNECTED,
     DEFAULT_DISCONNECT_AFTER,
+    DEFAULT_KEEP_CONNECTED,
     MAX_DISCONNECT_AFTER,
 )
 
@@ -248,6 +250,12 @@ class NeewerBLEOptionsFlow(config_entries.OptionsFlow):
                         CONF_DISCONNECT_AFTER,
                         default=current_disconnect_after,
                     ): vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DISCONNECT_AFTER)),
+                    vol.Optional(
+                        CONF_KEEP_CONNECTED,
+                        default=self.config_entry.options.get(
+                            CONF_KEEP_CONNECTED, DEFAULT_KEEP_CONNECTED
+                        ),
+                    ): bool,
                 }
             ),
         )

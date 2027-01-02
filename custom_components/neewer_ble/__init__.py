@@ -24,8 +24,10 @@ from .const import (
     CONF_DEFAULT_BRIGHTNESS,
     CONF_DEFAULT_COLOR_TEMP,
     CONF_DISCONNECT_AFTER,
+    CONF_KEEP_CONNECTED,
     CONF_LOCAL_NAME,
     DEFAULT_DISCONNECT_AFTER,
+    DEFAULT_KEEP_CONNECTED,
 )
 from .neewer_device import NeewerLightDevice, match_model, pick_light_name
 
@@ -84,6 +86,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     default_brightness = entry.options.get(CONF_DEFAULT_BRIGHTNESS, DEFAULT_BRIGHTNESS)
     default_color_temp = entry.options.get(CONF_DEFAULT_COLOR_TEMP, DEFAULT_COLOR_TEMP)
     disconnect_after = entry.options.get(CONF_DISCONNECT_AFTER, DEFAULT_DISCONNECT_AFTER)
+    keep_connected = entry.options.get(CONF_KEEP_CONNECTED, DEFAULT_KEEP_CONNECTED)
 
     # Create the device handler
     device = NeewerLightDevice(
@@ -93,6 +96,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         default_brightness=default_brightness,
         default_color_temp=default_color_temp,
         disconnect_after=disconnect_after,
+        keep_connected=keep_connected,
     )
     _LOGGER.info(
         "Created device handler - Model: %s, RGB: %s, Infinity: %s, Default Bri: %d, Default CT: %dK",
@@ -125,8 +129,9 @@ async def async_update_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
     default_brightness = entry.options.get(CONF_DEFAULT_BRIGHTNESS, DEFAULT_BRIGHTNESS)
     default_color_temp = entry.options.get(CONF_DEFAULT_COLOR_TEMP, DEFAULT_COLOR_TEMP)
     disconnect_after = entry.options.get(CONF_DISCONNECT_AFTER, DEFAULT_DISCONNECT_AFTER)
+    keep_connected = entry.options.get(CONF_KEEP_CONNECTED, DEFAULT_KEEP_CONNECTED)
 
-    device.set_defaults(default_brightness, default_color_temp, disconnect_after)
+    device.set_defaults(default_brightness, default_color_temp, disconnect_after, keep_connected)
     _LOGGER.info(
         "Updated defaults for %s - Brightness: %d, Color Temp: %dK",
         device.name,

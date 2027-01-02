@@ -102,6 +102,10 @@ Each light has options under **Configure** on its page:
   command (10 minutes by default). While it is open, the next command arrives at once instead of
   after a reconnect of about 3 seconds, **but the Neewer phone app cannot connect to the light**.
   Set it to 0 to close the connection after every command.
+- **Never close the Bluetooth connection**: the connection stays open until the light loses power
+  or goes out of range, and the next command opens it again. For a light that is slow or hard to
+  connect to, for example at the edge of a Bluetooth proxy's range. The Neewer app cannot connect
+  to the light while this is on.
 
 ## Usage
 
@@ -171,7 +175,7 @@ and how to turn on debug logging.
 
 Home Assistant keeps its connection to the light open for a while after a command, and a light
 accepts one connection at a time. Set **Keep the Bluetooth connection open** to 0 in the light's
-options, or wait for it to close.
+options and turn **Never close the Bluetooth connection** off, or wait for it to close.
 
 ## Contributing
 
